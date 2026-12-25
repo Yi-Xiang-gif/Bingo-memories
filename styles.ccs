@@ -1,0 +1,52 @@
+:root {
+  --bg: #fbf7f0;
+  --card: #ffffff;
+  --ink: #1f2937;
+  --muted: #6b7280;
+  --accent: #d97706;
+  --danger: #dc2626;
+  --grid-size: 3;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+.app-shell { max-width: 680px; margin: 0 auto; padding: 16px 16px 48px; }
+.lobby-header, .view-header, .auth-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.lobby-actions, .turn-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
+.settings-card {
+  background: var(--card); border-radius: 14px; padding: 16px; margin: 12px 0;
+  box-shadow: 0 2px 10px rgba(0,0,0,.05); display: flex; flex-direction: column; gap: 8px;
+}
+input, select, textarea { padding: 10px 12px; border-radius: 10px; border: 1px solid #d1d5db; font-size: 16px; }
+button { padding: 11px 14px; border-radius: 10px; border: 0; font-size: 15px; cursor: pointer; }
+.btn-primary { background: var(--accent); color: #fff; font-weight: 600; }
+.btn-secondary { background: #e5e7eb; color: var(--ink); font-weight: 600; }
+.btn-danger { background: var(--danger); color: #fff; font-weight: 600; }
+.btn-text { background: transparent; color: var(--ink); padding: 6px 0; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+.muted { color: var(--muted); font-size: 14px; }
+.status-msg { padding: 10px 12px; border-radius: 10px; background: #f3f4f6; font-size: 14px; }
+.status-msg[data-type="error"] { background: #fee2e2; color: #991b1b; }
+.status-msg[data-type="success"] { background: #dcfce7; color: #166534; }
+.setup-grid, .board-grid {
+  display: grid; grid-template-columns: repeat(var(--grid-size), minmax(0, 1fr)); gap: 8px; margin: 12px 0;
+}
+.bingo-cell {
+  min-height: 92px; background: var(--card); border: 2px solid #e5e7eb;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+}
+.bingo-cell.is-done { background: #fef3c7; border-color: var(--accent); }
+.bingo-cell.is-match { border-color: #0284c7; box-shadow: 0 0 0 2px rgba(2,132,199,.2); }
+.memory-shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.memory-card { background: var(--card); border-radius: 14px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.05); }
+.memory-cover img, .archive-hero { width: 100%; height: 150px; object-fit: cover; display: block; }
+.memory-body { padding: 12px; }
+.archive-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.archive-photo img { width: 100%; height: 120px; object-fit: cover; border-radius: 8px; }
