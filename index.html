@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#d97706" />
+    <title>探索回憶 Bingo</title>
+    <link rel="manifest" href="./manifest.json" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <section id="homeView" class="view">
+        <header class="lobby-header">
+          <div>
+            <h1>探索回憶 Bingo</h1>
+            <p id="activeRoomHint" class="muted">載入對局狀態中…</p>
+          </div>
+          <button id="openSettingsBtn" type="button" aria-label="設定">⚙️</button>
+        </header>
+
+        <div class="lobby-actions">
+          <button id="primaryLobbyBtn" type="button" class="btn-primary">加入遊戲</button>
+          <button id="createRoomNavBtn" type="button" class="btn-secondary">建立新遊戲</button>
+        </div>
+
+        <section class="shelf-section">
+          <h2>回憶集書架</h2>
+          <div id="memoryShelf" class="memory-shelf"></div>
+        </section>
+      </section>
+
+      <section id="lobbyModalView" class="view" hidden>
+        <header class="view-header">
+          <button id="backFromLobbyBtn" type="button" class="btn-text">← 返回主頁</button>
+          <h2>建立或加入對局</h2>
+        </header>
+
+        <form id="createRoomForm" class="settings-card">
+          <h3>建立新房間</h3>
+          <label for="roomTitleInput">房間名稱</label>
+          <input id="roomTitleInput" type="text" required maxlength="30" placeholder="例如：週末老街散步" />
+
+          <label for="gridSizeSelect">棋盤大小</label>
+          <select id="gridSizeSelect">
+            <option value="3" selected>3×3</option>
+            <option value="4">4×4</option>
+            <option value="5">5×5</option>
+          </select>
+
+          <label for="targetLinesSelect">勝利連線數</label>
+          <select id="targetLinesSelect">
+            <option value="1" selected>1 條線</option>
+            <option value="2">2 條線</option>
+            <option value="3">3 條線</option>
+          </select>
+
+          <label for="maxPlayersSelect">人數上限</label>
+          <select id="maxPlayersSelect">
+            <option value="2" selected>2 人</option>
+            <option value="3">3 人</option>
+            <option value="4">4 人</option>
+          </select>
+
+          <button id="createRoomSubmitBtn" type="submit" class="btn-primary">建立並進入盲填</button>
+        </form>
+
+        <form id="joinRoomForm" class="settings-card">
+          <h3>輸入房號加入</h3>
+          <label for="joinRoomCodeInput">房號（6 碼）</label>
+          <input id="joinRoomCodeInput" type="text" required maxlength="8" placeholder="例如：AB12CD" />
+          <button id="joinRoomSubmitBtn" type="submit" class="btn-secondary">加入房間</button>
+        </form>
+        <p id="lobbyFormStatus" class="status-msg" hidden></p>
+      </section>
+
+      <section id="setupView" class="view" hidden>
+        <header class="view-header">
+          <button id="backFromSetupBtn" type="button" class="btn-text">← 返回主頁</button>
+          <h2 id="setupRoomTitle">盲填準備</h2>
+        </header>
+        <p id="setupRoomMeta" class="muted"></p>
+        <div id="setupGrid" class="setup-grid"></div>
+        <div class="lobby-actions">
+          <button id="lockBoardBtn" type="button" class="btn-primary">鎖定我的格子</button>
+          <button id="setupStartGameBtn" type="button" class="btn-secondary" hidden>隨機抽籤並開局</button>
+        </div>
+        <p id="setupStatus" class="status-msg" hidden></p>
+      </section>
+
+      <section id="gameView" class="view" hidden>
+        <header class="view-header">
+          <button id="backFromGameBtn" type="button" class="btn-text">← 主頁</button>
+          <h2 id="gameRoomTitle">對局中</h2>
+        </header>
+        <p id="statusBanner" class="status-banner">載入中…</p>
+        <p id="errorBanner" class="status-msg" data-type="error" hidden></p>
+
+        <div id="boardGrid" class="board-grid"></div>
+
+        <div class="turn-actions">
+          <button id="startGameBtn" type="button" class="btn-primary" hidden>隨機抽籤並開局</button>
+          <button id="skipResponseBtn" type="button" class="btn-secondary" hidden>我沒有這項／跳過</button>
+          <button id="endTurnBtn" type="button" class="btn-primary" hidden>結束本回合</button>
+        </div>
+
+        <section id="archiveSection" class="settings-card" hidden>
+          <h3>封存成回憶集</h3>
+          <div id="coverPicker" class="cover-picker"></div>
+          <form id="archiveForm">
+            <label for="memoryNoteInput">回憶筆記（選填）</label>
+            <textarea id="memoryNoteInput" rows="2" placeholder="寫下今天最難忘的一句話…"></textarea>
+            <button id="archiveSubmitBtn" type="submit" class="btn-primary">儲存成回憶集</button>
+          </form>
+        </section>
+      </section>
+
+      <section id="settingsView" class="view" hidden>
+        <header class="view-header">
+          <button id="closeSettingsBtn" type="button" class="btn-text">← 返回主頁</button>
+          <h2>設定</h2>
+        </header>
+
+        <div class="settings-card">
+          <h3>個人檔案</h3>
+          <label for="nicknameInput">預設暱稱</label>
+          <input id="nicknameInput" type="text" maxlength="12" placeholder="例如：旅伴" />
+
+          <label for="colorInput">代表色</label>
+          <input id="colorInput" type="color" value="#d97706" />
+
+          <button id="saveProfileBtn" type="button" class="btn-secondary">儲存個人檔案</button>
+          <p id="profileStatus" class="status-msg" hidden></p>
+        </div>
+
+        <div class="settings-card">
+          <div class="auth-header">
+            <h3>帳號與雲端備份</h3>
+            <span id="authBadge" class="auth-badge" data-state="anonymous">訪客模式</span>
+          </div>
+          <p id="authDesc" class="muted">目前使用匿名帳號，綁定信箱後可跨手機保存你的回憶集。</p>
+
+          <form id="bindEmailForm">
+            <label for="bindEmailInput">電子信箱</label>
+            <input id="bindEmailInput" type="email" required placeholder="name@example.com" />
+            <button id="bindEmailBtn" type="submit" class="btn-primary">綁定信箱並寄送驗證信</button>
+          </form>
+
+          <button id="resendVerifyBtn" type="button" class="btn-secondary" hidden>重新寄送驗證信</button>
+          <p id="authStatus" class="status-msg" hidden></p>
+        </div>
+
+        <div id="dangerZoneSection" class="settings-card danger-card" hidden>
+          <h3>進行中的對局</h3>
+          <p id="activeRoomDangerText" class="muted"></p>
+          <button id="abandonRoomBtn" type="button" class="btn-danger">放棄／退出目前對局</button>
+          <p id="dangerStatus" class="status-msg" hidden></p>
+        </div>
+      </section>
+
+      <section id="archiveDetailView" class="view" hidden>
+        <header class="view-header">
+          <button id="backFromArchiveBtn" type="button" class="btn-text">← 返回書架</button>
+          <h2 id="archiveDetailTitle">回憶集</h2>
+        </header>
+        <div id="archiveDetailBody" class="settings-card"></div>
+      </section>
+    </main>
+
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>
