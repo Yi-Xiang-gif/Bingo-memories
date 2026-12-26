@@ -4,14 +4,14 @@ import { createSettingsController } from './settingsView.js';
 import { createGameController } from './gameController.js';
 
 const dom = {
-  lobbyView: document.getElementById('lobbyView'),
+  lobbyView: document.getElementById('homeView') || document.getElementById('lobbyView'),
   roomView: document.getElementById('roomView'),
-  archiveView: document.getElementById('archiveView'),
+  archiveView: document.getElementById('archiveDetailView') || document.getElementById('archiveView'),
   settingsView: document.getElementById('settingsView'),
 
   openSettingsBtn: document.getElementById('openSettingsBtn'),
-  openCreateRoomBtn: document.getElementById('openCreateRoomBtn'),
-  openJoinRoomBtn: document.getElementById('openJoinRoomBtn'),
+  openCreateRoomBtn: document.getElementById('createRoomNavBtn') || document.getElementById('openCreateRoomBtn'),
+  openJoinRoomBtn: document.getElementById('primaryLobbyBtn') || document.getElementById('openJoinRoomBtn'),
   resumeRoomBtn: document.getElementById('resumeRoomBtn'),
   backFromRoomBtn: document.getElementById('backFromRoomBtn'),
   backFromArchiveBtn: document.getElementById('backFromArchiveBtn'),
@@ -25,7 +25,8 @@ const dom = {
   joinRoomForm: document.getElementById('joinRoomForm'),
   joinCodeInput: document.getElementById('joinCodeInput'),
 
-  lobbyStatus: document.getElementById('lobbyStatus'),
+  lobbyStatus: document.getElementById('lobbyStatus') || document.getElementById('activeRoomHint'),
+  activeRoomHint: document.getElementById('activeRoomHint'),
   memoryShelf: document.getElementById('memoryShelf'),
 
   roomTitle: document.getElementById('roomTitle'),
@@ -47,7 +48,7 @@ const dom = {
   memoryNoteInput: document.getElementById('memoryNoteInput'),
   archiveBtn: document.getElementById('archiveBtn'),
 
-  archiveTitle: document.getElementById('archiveTitle'),
+  archiveTitle: document.getElementById('archiveDetailTitle') || document.getElementById('archiveTitle'),
   archiveMeta: document.getElementById('archiveMeta'),
   archiveHero: document.getElementById('archiveHero'),
   archiveNote: document.getElementById('archiveNote'),
@@ -83,184 +84,15 @@ function showView(viewName) {
 }
 
 function setLobbyStatus(msg, type = '') {
-  if (!dom.lobbyStatus) return;
-  dom.lobbyStatus.textContent = msg;
-  dom.lobbyStatus.dataset.type = type;
-  dom.lobbyStatus.hidden = !msg;
+  const el = dom.lobbyStatus || dom.activeRoomHint;
+  if (!el) return;
+  el.textContent = msg;
+  el.dataset.type = type;
+  el.hidden = !msg;
 }
 
 function renderShelf(archives) {
   if (!dom.memoryShelf) return;
   dom.memoryShelf.innerHTML = '';
 
-  if (!archives.length) {
-    dom.memoryShelf.innerHTML = '<p class="muted">目前還沒有封存的回憶集，完成第一局賓果後就會出現在這裡。</p>';
-    return;
-  }
-
-  archives.forEach((arch) => {
-    const card = document.createElement('article');
-    card.className = 'memory-card';
-    card.innerHTML = `
-      <div class="memory-cover">
-        ${arch.coverUrl ? `<img src="${arch.coverUrl}" alt="${arch.title || '回憶封面'}" />` : ''}
-      </div>
-      <div class="memory-body">
-        <h3>${arch.title || '未命名回憶'}</h3>
-        <p class="muted">${arch.memory_note || '已封存的賓果旅程'}</p>
-        <button type="button" class="btn-secondary">查看回憶</button>
-      </div>
-    `;
-    card.querySelector('button')?.addEventListener('click', () => openArchive(arch.id));
-    dom.memoryShelf.appendChild(card);
-  });
-}
-
-async function refreshLobby() {
-  if (!currentUser) return;
-  const state = await loadLobbyState(currentUser.id);
-  activeMembership = state.activeMembership;
-
-  if (dom.resumeRoomBtn) {
-    dom.resumeRoomBtn.hidden = !activeMembership;
-    if (activeMembership?.rooms) {
-      dom.resumeRoomBtn.textContent = `回到對局：${activeMembership.rooms.title}`;
-    }
-  }
-
-  renderShelf(state.archives);
-}
-
-async function openArchive(archiveId) {
-  setLobbyStatus('正在載入回憶詳情…');
-  try {
-    const { archive, events } = await loadArchiveDetail(archiveId);
-    if (dom.archiveTitle) dom.archiveTitle.textContent = archive.title || '回憶詳情';
-    if (dom.archiveMeta) {
-      dom.archiveMeta.textContent = archive.archived_at
-        ? `封存時間：${new Date(archive.archived_at).toLocaleString()}`
-        : '';
-    }
-    if (dom.archiveHero) {
-      const cover = events.find((e) => e.photoUrl)?.photoUrl;
-      dom.archiveHero.src = cover || '';
-      dom.archiveHero.hidden = !cover;
-    }
-    if (dom.archiveNote) {
-      dom.archiveNote.textContent = archive.memory_note || '';
-    }
-    if (dom.archiveGallery) {
-      dom.archiveGallery.innerHTML = '';
-      events.forEach((ev) => {
-        if (!ev.photoUrl) return;
-        const fig = document.createElement('figure');
-        fig.className = 'archive-photo';
-        fig.innerHTML = `<img src="${ev.photoUrl}" alt="${ev.caption || '回憶照片'}" /><figcaption>${ev.caption || ''}</figcaption>`;
-        dom.archiveGallery.appendChild(fig);
-      });
-    }
-    setLobbyStatus('');
-    showView('archive');
-  } catch (err) {
-    setLobbyStatus(`載入回憶失敗：${err.message}`, 'error');
-  }
-}
-
-function bindNavigation() {
-  dom.openCreateRoomBtn?.addEventListener('click', () => {
-    if (dom.createRoomForm) dom.createRoomForm.hidden = !dom.createRoomForm.hidden;
-    if (dom.joinRoomForm) dom.joinRoomForm.hidden = true;
-  });
-
-  dom.openJoinRoomBtn?.addEventListener('click', () => {
-    if (dom.joinRoomForm) dom.joinRoomForm.hidden = !dom.joinRoomForm.hidden;
-    if (dom.createRoomForm) dom.createRoomForm.hidden = true;
-  });
-
-  dom.resumeRoomBtn?.addEventListener('click', async () => {
-    if (!activeMembership?.room_id) return;
-    await gameController.openRoom(activeMembership.room_id);
-    showView('room');
-  });
-
-  dom.backFromRoomBtn?.addEventListener('click', async () => {
-    await refreshLobby();
-    showView('lobby');
-  });
-
-  dom.backFromArchiveBtn?.addEventListener('click', () => showView('lobby'));
-  dom.backFromSettingsBtn?.addEventListener('click', () => showView('lobby'));
-
-  dom.openSettingsBtn?.addEventListener('click', async () => {
-    try {
-      await settingsController?.refreshSettingsUI?.();
-    } catch (err) {
-      console.warn('Settings refresh failed:', err);
-    }
-    showView('settings');
-  });
-
-  dom.createRoomForm?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    setLobbyStatus('正在建立房間…');
-    try {
-      await gameController.createRoom({
-        title: dom.roomTitleInput?.value ?? '',
-        gridSize: dom.gridSizeSelect?.value ?? 3,
-        winTarget: dom.winTargetSelect?.value ?? 1,
-      });
-      setLobbyStatus('');
-      showView('room');
-    } catch (err) {
-      setLobbyStatus(`建房失敗：${err.message}`, 'error');
-    }
-  });
-
-  dom.joinRoomForm?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    setLobbyStatus('正在加入房間…');
-    try {
-      await gameController.joinRoomByCode(dom.joinCodeInput?.value ?? '');
-      setLobbyStatus('');
-      showView('room');
-    } catch (err) {
-      setLobbyStatus(`加入失敗：${err.message}`, 'error');
-    }
-  });
-}
-
-async function init() {
-  bindNavigation();
-
-  gameController = createGameController({
-    dom,
-    getUser: () => currentUser,
-    onRefreshLobby: refreshLobby,
-    onBackToLobby: () => showView('lobby'),
-  });
-
-  settingsController = createSettingsController({
-    dom,
-    getUser: () => currentUser,
-    getActiveRoom: () => gameController?.getCurrentRoom?.() ?? activeMembership?.rooms ?? null,
-    onRoomAbandoned: async () => {
-      gameController?.clearCurrentRoom?.();
-      await refreshLobby();
-      showView('lobby');
-    },
-    onProfileUpdated: async () => {
-      await refreshLobby();
-    },
-  });
-
-  setLobbyStatus('正在連線至 Supabase…');
-  try {
-    currentUser = await ensureAnonymousUser();
-    await refreshLobby();
-    setLobbyStatus('');
-  } catch (err) {
-    setLobbyStatus(`初始化失敗：${err.message}`, 'error');
-  }
-}
-
-init();
+  if (!archives.
