@@ -62,9 +62,14 @@ export function createGameController(options = {}) {
     return result;
   }
 
-  async function handlePlayCell(roomId, cellIndex, payload = {}) {
+    async function handlePlayCell(roomId, cellIndex, payload = {}) {
     await ensureAnonymousUser();
-    const result = await playActionCell(roomId, cellIndex, payload);
+    const result = await playActionCell({
+      roomId,
+      cellIndex,
+      photoPath: payload.photoPath,
+      caption: payload.caption,
+    });
     await onRefreshLobby(roomId);
     return result;
   }
