@@ -168,6 +168,15 @@
       </section>
     </main>
 
+<script>
+  window.addEventListener('error', (e) => {
+    document.body.insertAdjacentHTML('afterbegin', '<pre style="color:#fff;background:#b91c1c;padding:12px;font-size:12px;white-space:pre-wrap;margin:0;">ERR: ' + e.message + '\n' + e.filename + ':' + e.lineno + '</pre>');
+  });
+  window.addEventListener('unhandledrejection', (e) => {
+    document.body.insertAdjacentHTML('afterbegin', '<pre style="color:#fff;background:#b91c1c;padding:12px;font-size:12px;white-space:pre-wrap;margin:0;">REJ: ' + (e.reason?.message || e.reason) + '</pre>');
+  });
+</script>
+    
     <script type="module" src="./src/app.js"></script>
   </body>
 </html>
