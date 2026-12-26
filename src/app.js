@@ -192,7 +192,11 @@ function bindNavigation() {
   dom.backFromSettingsBtn?.addEventListener('click', () => showView('lobby'));
 
   dom.openSettingsBtn?.addEventListener('click', async () => {
-    await settingsController.refreshSettingsUI();
+    try {
+      await settingsController?.refreshSettingsUI?.();
+    } catch (err) {
+      console.warn('Settings refresh failed:', err);
+    }
     showView('settings');
   });
 
@@ -238,9 +242,9 @@ async function init() {
   settingsController = createSettingsController({
     dom,
     getUser: () => currentUser,
-    getActiveRoom: () => gameController.getCurrentRoom() ?? activeMembership?.rooms ?? null,
+    getActiveRoom: () => gameController?.getCurrentRoom?.() ?? activeMembership?.rooms ?? null,
     onRoomAbandoned: async () => {
-      gameController.clearCurrentRoom();
+      gameController?.clearCurrentRoom?.();
       await refreshLobby();
       showView('lobby');
     },
