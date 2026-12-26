@@ -1,6 +1,6 @@
-import { ensureAnonymousUser } from './supabaseClient.js';
+import { supabase, ensureAnonymousUser } from './supabaseClient.js';
 import { loadLobbyState, loadArchiveDetail } from './lobbyData.js';
-import { createSettingsController } from './settingsView.js';
+import { createSettingsController, getSavedProfile } from './settingsView.js';
 import { createGameController } from './gameController.js';
 
 const dom = {
@@ -91,6 +91,15 @@ function setLobbyStatus(msg, type = '') {
   el.hidden = !msg;
 }
 
+function renderRoomHeader(membership) {
+  const room = membership?.rooms;
+  if (!room) return;
+  if (dom.roomTitle) dom.roomTitle.textContent = room.title || '未命名對局';
+  if (dom.roomMeta) {
+    dom.roomMeta.textContent = `房號：${room.room_code}｜棋盤：${room.grid_size}x${room.grid_size}｜目標連線：${room.target_lines}｜狀態：${room.status}`;
+  }
+}
+
 function renderShelf(archives) {
   if (!dom.memoryShelf) return;
   dom.memoryShelf.innerHTML = '';
@@ -118,7 +127,7 @@ function renderShelf(archives) {
   });
 }
 
-async function refreshLobby() {
+async function refreshLobby(targetRoomId = null) {
   if (!currentUser) return;
   const state = await loadLobbyState(currentUser.id);
   activeMembership = state.activeMembership;
@@ -128,6 +137,10 @@ async function refreshLobby() {
     if (activeMembership?.rooms) {
       dom.resumeRoomBtn.textContent = `回到對局：${activeMembership.rooms.title}`;
     }
+  }
+
+  if (activeMembership && (!targetRoomId || activeMembership.room_id === targetRoomId)) {
+    renderRoomHeader(activeMembership);
   }
 
   renderShelf(state.archives);
@@ -168,6 +181,92 @@ async function openArchive(archiveId) {
   }
 }
 
+function generateRoomCode() {
+  return Math.random().toString(36).slice(2, 8).toUpperCase();
+}
+
+async function handleCreateRoomSubmit(e) {
+  e.preventDefault();
+  currentUser = await ensureAnonymousUser();
+  const profile = getSavedProfile();
+  const title = (dom.roomTitleInput?.value ?? '').trim() || '未命名對局';
+  const gridSize = Number(dom.gridSizeSelect?.value ?? 3) || 3;
+  const targetLines = Number(dom.winTargetSelect?.value ?? 1) || 1;
+  const roomCode = generateRoomCode();
+
+  setLobbyStatus('正在建立房間…');
+  const { data: room, error: roomErr } = await supabase
+    .from('rooms')
+    .insert({
+      room_code: roomCode,
+      title,
+      grid_size: gridSize,
+      target_lines: targetLines,
+      current_turn_user_id: currentUser.id,
+    })
+    .select()
+    .single();
+  if (roomErr) throw roomErr;
+
+  const { error: playerErr } = await supabase
+    .from('room_players')
+    .insert({
+      room_id: room.id,
+      user_id: currentUser.id,
+      player_order: 1,
+      nickname: profile.nickname,
+      color: profile.color,
+    });
+  if (playerErr) throw playerErr;
+
+  await refreshLobby(room.id);
+  await gameController?.subscribeRoom?.(room.id);
+  setLobbyStatus(`已建立房間（房號：${room.room_code}）`, 'success');
+  showView('room');
+}
+
+async function handleJoinRoomSubmit(e) {
+  e.preventDefault();
+  currentUser = await ensureAnonymousUser();
+  const profile = getSavedProfile();
+  const code = (dom.joinCodeInput?.value ?? '').trim().toUpperCase();
+  if (!code) throw new Error('請輸入房號');
+
+  setLobbyStatus('正在加入房間…');
+  const { data: room, error: roomErr } = await supabase
+    .from('rooms')
+    .select('*')
+    .eq('room_code', code)
+    .single();
+  if (roomErr) throw roomErr;
+
+  const { data: existingPlayers, error: listErr } = await supabase
+    .from('room_players')
+    .select('user_id, player_order')
+    .eq('room_id', room.id);
+  if (listErr) throw listErr;
+
+  const alreadyIn = (existingPlayers ?? []).some((p) => p.user_id === currentUser.id);
+  if (!alreadyIn) {
+    const nextOrder = (existingPlayers?.length ?? 0) + 1;
+    const { error: joinErr } = await supabase
+      .from('room_players')
+      .insert({
+        room_id: room.id,
+        user_id: currentUser.id,
+        player_order: nextOrder,
+        nickname: profile.nickname,
+        color: profile.color,
+      });
+    if (joinErr) throw joinErr;
+  }
+
+  await refreshLobby(room.id);
+  await gameController?.subscribeRoom?.(room.id);
+  setLobbyStatus(`已加入房間（房號：${room.room_code}）`, 'success');
+  showView('room');
+}
+
 function bindNavigation() {
   dom.openCreateRoomBtn?.addEventListener('click', () => {
     if (dom.createRoomForm) dom.createRoomForm.hidden = !dom.createRoomForm.hidden;
@@ -181,7 +280,8 @@ function bindNavigation() {
 
   dom.resumeRoomBtn?.addEventListener('click', async () => {
     if (!activeMembership?.room_id) return;
-    await gameController?.openRoom?.(activeMembership.room_id);
+    renderRoomHeader(activeMembership);
+    await gameController?.subscribeRoom?.(activeMembership.room_id);
     showView('room');
   });
 
@@ -203,30 +303,18 @@ function bindNavigation() {
   });
 
   dom.createRoomForm?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    setLobbyStatus('正在建立房間…');
     try {
-      await gameController?.createRoom?.({
-        title: dom.roomTitleInput?.value ?? '',
-        gridSize: dom.gridSizeSelect?.value ?? 3,
-        winTarget: dom.winTargetSelect?.value ?? 1,
-      });
-      setLobbyStatus('');
-      showView('room');
+      await handleCreateRoomSubmit(e);
     } catch (err) {
-      setLobbyStatus(`建房失敗：${err.message}`, 'error');
+      setLobbyStatus(`建房失敗：${err?.message || err}`, 'error');
     }
   });
 
   dom.joinRoomForm?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    setLobbyStatus('正在加入房間…');
     try {
-      await gameController?.joinRoomByCode?.(dom.joinCodeInput?.value ?? '');
-      setLobbyStatus('');
-      showView('room');
+      await handleJoinRoomSubmit(e);
     } catch (err) {
-      setLobbyStatus(`加入失敗：${err.message}`, 'error');
+      setLobbyStatus(`加入失敗：${err?.message || err}`, 'error');
     }
   });
 }
@@ -236,7 +324,6 @@ async function init() {
 
   gameController = createGameController?.({
     dom,
-    getUser: () => currentUser,
     getState: () => ({ currentRoomId: activeMembership?.room_id ?? null }),
     setState: (next) => {
       if (next && 'currentRoomId' in next && !next.currentRoomId) {
@@ -244,7 +331,6 @@ async function init() {
       }
     },
     onRefreshLobby: refreshLobby,
-    onBackToLobby: () => showView('lobby'),
     onShowStatus: (msg, type) => setLobbyStatus(msg, type === 'ok' ? 'success' : type),
     onOpenArchive: openArchive,
   });
@@ -271,6 +357,9 @@ async function init() {
     );
     currentUser = await Promise.race([ensureAnonymousUser(), timeout]);
     await Promise.race([refreshLobby(), timeout]);
+    if (activeMembership?.room_id) {
+      await gameController?.subscribeRoom?.(activeMembership.room_id);
+    }
     setLobbyStatus('');
   } catch (err) {
     setLobbyStatus(`初始化失敗：${err?.message || err}`, 'error');
