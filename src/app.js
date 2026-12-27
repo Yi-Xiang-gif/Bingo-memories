@@ -38,7 +38,8 @@ const dom = {
   setupSection: document.getElementById('setupView') || document.getElementById('setupSection'),
   setupGrid: document.getElementById('setupGrid'),
   lockBoardBtn: document.getElementById('lockBoardBtn'),
-  playSection: document.getElementById('gameView') || document.getElementById('playSection'),
+  //playSection: document.getElementById('gameView') || document.getElementById('playSection'),
+  playSection: document.getElementById('playSection') || document.getElementById('boardSection')
   boardGrid: document.getElementById('boardGrid'),
   photoInput: document.getElementById('photoInput'),
   captionInput: document.getElementById('captionInput'),
