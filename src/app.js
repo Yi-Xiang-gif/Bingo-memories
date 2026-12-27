@@ -309,7 +309,7 @@ function bindNavigation() {
 
   dom.createRoomForm?.addEventListener('submit', async (e) => {
     try {
-      await handleCreateRoomSubmit( 
+      await handleCreateRoomSubmit(e)
     } catch (err) {
       const msg = `建房失敗：${err?.message || err}`;
       setLobbyStatus(msg, 'error');
