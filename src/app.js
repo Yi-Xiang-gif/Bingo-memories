@@ -329,6 +329,7 @@ async function init() {
 
   gameController = createGameController?.({
     dom,
+    getUser: () => currentUser,
     getState: () => ({ currentRoomId: activeMembership?.room_id ?? null }),
     setState: (next) => {
       if (next && 'currentRoomId' in next && !next.currentRoomId) {
