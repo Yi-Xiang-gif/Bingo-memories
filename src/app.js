@@ -205,7 +205,7 @@ async function handleCreateRoomSubmit(e) {
       title,
       grid_size: gridSize,
       target_lines: targetLines,
-      current_turn_user_id: currentUser.id,
+     //current_turn_user_id: currentUser.id,
     })
     .select()
     .single();
