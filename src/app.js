@@ -4,6 +4,8 @@ import { createSettingsController, getSavedProfile } from './settingsView.js';
 import { createGameController } from './gameController.js';
 
 const dom = {
+  lobbyModalView: document.getElementById('lobbyModalView'),
+  backFromLobbyBtn: document.getElementById('backFromLobbyBtn'),
   lobbyView: document.getElementById('homeView') || document.getElementById('lobbyView'),
   roomView: document.getElementById('gameView') || document.getElementById('roomView'),
   archiveView: document.getElementById('archiveDetailView') || document.getElementById('archiveView'),
@@ -78,6 +80,7 @@ let settingsController = null;
 
 function showView(viewName) {
   if (dom.lobbyView) dom.lobbyView.hidden = viewName !== 'lobby';
+  if (dom.lobbyModalView) dom.lobbyModalView.hidden = viewName !== 'lobbyModal';
   if (dom.roomView) dom.roomView.hidden = viewName !== 'room';
   if (dom.archiveView) dom.archiveView.hidden = viewName !== 'archive';
   if (dom.settingsView) dom.settingsView.hidden = viewName !== 'settings';
@@ -269,13 +272,15 @@ async function handleJoinRoomSubmit(e) {
 
 function bindNavigation() {
   dom.openCreateRoomBtn?.addEventListener('click', () => {
-    if (dom.createRoomForm) dom.createRoomForm.hidden = !dom.createRoomForm.hidden;
-    if (dom.joinRoomForm) dom.joinRoomForm.hidden = true;
+    showView('lobbyModal');
   });
 
   dom.openJoinRoomBtn?.addEventListener('click', () => {
-    if (dom.joinRoomForm) dom.joinRoomForm.hidden = !dom.joinRoomForm.hidden;
-    if (dom.createRoomForm) dom.createRoomForm.hidden = true;
+    showView('lobbyModal');
+  });
+
+  dom.backFromLobbyBtn?.addEventListener('click', () => {
+    showView('lobby');
   });
 
   dom.resumeRoomBtn?.addEventListener('click', async () => {
