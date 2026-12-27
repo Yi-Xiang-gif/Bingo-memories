@@ -223,9 +223,18 @@ async function handleCreateRoomSubmit(e) {
   if (playerErr) throw playerErr;
 
   await refreshLobby(room.id);
-  await gameController?.subscribeRoom?.(room.id);
-  setLobbyStatus(`已建立房間（房號：${room.room_code}）`, 'success');
   showView('room');
+  if (dom.setupSection) dom.setupSection.hidden = false;
+  if (dom.roomStatus) dom.roomStatus.textContent = '正在載入盲填棋盤…';
+
+  try {
+    await gameController?.subscribeRoom?.(room.id);
+  } catch (err) {
+    const msg = `載入盲填失敗：${err?.message || err}`;
+    if (dom.roomStatus) dom.roomStatus.textContent = msg;
+    alert(msg);
+  }
+  setLobbyStatus(`已建立房間（房號：${room.room_code}）`, 'success');
 }
 
 async function handleJoinRoomSubmit(e) {
