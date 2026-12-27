@@ -95,6 +95,13 @@ function setLobbyStatus(msg, type = '') {
   el.hidden = !msg;
 }
 
+function syncRoomSections(room) {
+  const status = room?.status || 'setup';
+  if (dom.setupSection) dom.setupSection.hidden = status !== 'setup';
+  if (dom.playSection) dom.playSection.hidden = status !== 'playing';
+  if (dom.archiveSection) dom.archiveSection.hidden = status !== 'archived';
+}
+
 function renderRoomHeader(membership) {
   const room = membership?.rooms;
   if (!room) return;
@@ -276,6 +283,7 @@ async function handleJoinRoomSubmit(e) {
 
   await refreshLobby(room.id);
   showView('room');
+  syncRoomSections({ status: 'setup' });
   if (dom.setupSection) dom.setupSection.hidden = false;
   if (dom.roomStatus) dom.roomStatus.textContent = '正在載入盲填棋盤…';
 
