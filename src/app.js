@@ -79,12 +79,29 @@ let activeMembership = null;
 let gameController = null;
 let settingsController = null;
 
+//function showView(viewName) {
+  //if (dom.lobbyView) dom.lobbyView.hidden = viewName !== 'lobby';
+  //if (dom.lobbyModalView) dom.lobbyModalView.hidden = viewName !== 'lobbyModal';
+  //if (dom.roomView) dom.roomView.hidden = viewName !== 'room';
+  //if (dom.archiveView) dom.archiveView.hidden = viewName !== 'archive';
+  //if (dom.settingsView) dom.settingsView.hidden = viewName !== 'settings';
+//}
 function showView(viewName) {
-  if (dom.lobbyView) dom.lobbyView.hidden = viewName !== 'lobby';
-  if (dom.lobbyModalView) dom.lobbyModalView.hidden = viewName !== 'lobbyModal';
-  if (dom.roomView) dom.roomView.hidden = viewName !== 'room';
-  if (dom.archiveView) dom.archiveView.hidden = viewName !== 'archive';
-  if (dom.settingsView) dom.settingsView.hidden = viewName !== 'settings';
+  const views = {
+    lobby: dom.lobbyView,
+    lobbyModal: dom.lobbyModalView,
+    room: dom.roomView,
+    archive: dom.archiveView,
+    settings: dom.settingsView,
+  };
+
+  Object.entries(views).forEach(([key, el]) => {
+    if (!el) return;
+    const active = key === viewName;
+    el.hidden = !active;
+    el.classList.toggle('hidden', !active);
+    el.style.display = active ? '' : 'none';
+  });
 }
 
 function setLobbyStatus(msg, type = '') {
