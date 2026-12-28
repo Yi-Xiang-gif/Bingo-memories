@@ -123,9 +123,15 @@ function syncRoomSections(room) {
   const isPlaying = status === 'playing' || status === 'active' || status === 'in_progress';
   const isArchived = status === 'finished' || status === 'archived';
 
-  if (dom.setupSection) dom.setupSection.hidden = !isSetup;
-  if (dom.playSection) dom.playSection.hidden = !isPlaying;
-  if (dom.archiveSection) dom.archiveSection.hidden = !isArchived;
+  const setSec = (el, visible) => {
+    if (!el) return;
+    el.hidden = !visible;
+    el.style.display = visible ? '' : 'none';
+  };
+
+  setSec(dom.setupSection, isSetup);
+  setSec(dom.playSection, isPlaying);
+  setSec(dom.archiveSection, isArchived);
 }
 
 function renderRoomHeader(membership) {
