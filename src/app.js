@@ -102,6 +102,11 @@ function showView(viewName) {
     el.classList.toggle('hidden', !active);
     el.style.display = active ? '' : 'none';
   });
+
+  if (viewName !== 'room' && dom.setupSection) {
+    dom.setupSection.hidden = true;
+    dom.setupSection.style.display = 'none';
+  }
 }
 
 function setLobbyStatus(msg, type = '') {
