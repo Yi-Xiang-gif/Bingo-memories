@@ -39,12 +39,14 @@ const dom = {
   setupSection: document.getElementById('setupView') || document.getElementById('setupSection'),
   setupGrid: document.getElementById('setupGrid'),
   lockBoardBtn: document.getElementById('lockBoardBtn'),
+  setupStartGameBtn: document.getElementById('setupStartGameBtn'),
   playSection: document.getElementById('playSection') || document.getElementById('boardSection'),
   boardGrid: document.getElementById('boardGrid'),
   photoInput: document.getElementById('photoInput'),
   captionInput: document.getElementById('captionInput'),
   playActionBtn: document.getElementById('playActionBtn'),
   respondTurnBtn: document.getElementById('respondTurnBtn'),
+  startGameBtn: document.getElementById('startGameBtn'),
   endTurnBtn: document.getElementById('endTurnBtn'),
   eventFeed: document.getElementById('eventFeed'),
   archiveSection: document.getElementById('archiveSection'),
@@ -79,6 +81,7 @@ let currentUser = null;
 let activeMembership = null;
 let gameController = null;
 let settingsController = null;
+let isCreatingRoom = false;
 
 function setElementVisible(el, visible) {
   if (!el) return;
@@ -88,23 +91,15 @@ function setElementVisible(el, visible) {
 }
 
 function showView(viewName) {
-  const views = {
-    lobby: dom.lobbyView,
-    lobbyModal: dom.lobbyModalView,
-    room: dom.roomView,
-    archive: dom.archiveView,
-    settings: dom.settingsView,
-  };
+  const isSetupRoom = viewName === 'room' && (activeMembership?.rooms?.status || 'setup') === 'setup';
+  const isPlayingRoom = viewName === 'room' && !isSetupRoom;
 
-  Object.entries(views).forEach(([key, el]) => {
-    setElementVisible(el, key === viewName);
-  });
-
-  if (viewName !== 'room') {
-    setElementVisible(dom.setupSection, false);
-  } else if (activeMembership?.rooms) {
-    syncRoomSections(activeMembership.rooms);
-  }
+  setElementVisible(dom.lobbyView, viewName === 'lobby');
+  setElementVisible(dom.lobbyModalView, viewName === 'lobbyModal');
+  setElementVisible(dom.setupSection, isSetupRoom);
+  setElementVisible(dom.roomView, isPlayingRoom);
+  setElementVisible(dom.archiveView, viewName === 'archive');
+  setElementVisible(dom.settingsView, viewName === 'settings');
 }
 
 function setLobbyStatus(msg, type = '') {
@@ -121,9 +116,32 @@ function syncRoomSections(room) {
   const isPlaying = status === 'playing' || status === 'active' || status === 'in_progress';
   const isArchived = status === 'finished' || status === 'archived';
 
-  setElementVisible(dom.setupSection, isSetup);
-  setElementVisible(dom.playSection, isPlaying);
-  setElementVisible(dom.archiveSection, isArchived);
+  const roomVisible = dom.roomView && !dom.roomView.hidden;
+  const setupVisible = dom.setupSection && !dom.setupSection.hidden;
+
+  if (roomVisible || setupVisible) {
+    setElementVisible(dom.setupSection, isSetup);
+    setElementVisible(dom.roomView, !isSetup);
+    setElementVisible(dom.playSection, isPlaying);
+    setElementVisible(dom.archiveSection, isArchived);
+  }
+}
+
+function syncLobbyButtons() {
+  const hasActiveRoom = Boolean(activeMembership?.room_id);
+
+  if (dom.openJoinRoomBtn) {
+    dom.openJoinRoomBtn.textContent = hasActiveRoom ? '返回房間' : '加入遊戲';
+  }
+  if (dom.openCreateRoomBtn) {
+    dom.openCreateRoomBtn.hidden = hasActiveRoom;
+  }
+  if (dom.resumeRoomBtn) {
+    dom.resumeRoomBtn.hidden = !hasActiveRoom;
+    if (hasActiveRoom && activeMembership?.rooms) {
+      dom.resumeRoomBtn.textContent = `回到對局：${activeMembership.rooms.title}`;
+    }
+  }
 }
 
 function renderRoomHeader(membership) {
@@ -140,6 +158,8 @@ function renderSetupGrid(gridSize = 3, cells = [], isLocked = false) {
   if (!gridEl) return;
 
   const size = Math.max(2, Math.min(6, Number(gridSize) || 3));
+  gridEl.dataset.gridSize = String(size);
+
   const cellMap = new Map(
     (cells || []).map((c) => [`${c.row_idx}:${c.col_idx}`, c.raw_text || ''])
   );
@@ -166,6 +186,9 @@ function renderSetupGrid(gridSize = 3, cells = [], isLocked = false) {
 
 function collectSetupCells({ roomId, playerId }) {
   const inputs = Array.from(dom.setupGrid?.querySelectorAll('input[data-row][data-col]') || []);
+  const gridSize = Number(dom.setupGrid?.dataset.gridSize || activeMembership?.rooms?.grid_size || 3);
+  const expectedCount = gridSize * gridSize;
+
   const rows = [];
   for (const input of inputs) {
     const rawText = input.value.trim();
@@ -178,6 +201,10 @@ function collectSetupCells({ roomId, playerId }) {
       raw_text: rawText,
       normalized_text: rawText.toLowerCase(),
     });
+  }
+
+  if (rows.length < expectedCount) {
+    throw new Error(`請先填滿全部 ${expectedCount} 格再鎖定（目前 ${rows.length}/${expectedCount}）`);
   }
   return rows;
 }
@@ -207,15 +234,20 @@ async function syncSetupBoard(room) {
     }
   }
 
-  renderSetupGrid(room.grid_size, cells, Boolean(myPlayer?.is_locked));
+  const locked = Boolean(myPlayer?.is_locked);
+  renderSetupGrid(room.grid_size, cells, locked);
 
   if (dom.lockBoardBtn) {
-    const locked = Boolean(myPlayer?.is_locked);
     dom.lockBoardBtn.disabled = locked;
     dom.lockBoardBtn.textContent = locked ? '已鎖定格子' : '鎖定我的格子';
   }
+  if (dom.setupStartGameBtn) {
+    dom.setupStartGameBtn.hidden = !locked;
+    dom.setupStartGameBtn.disabled = !locked;
+  }
   if (dom.roomStatus) {
-    dom.roomStatus.textContent = myPlayer?.is_locked ? '已鎖定棋盤，等待開始' : '請填寫盲填格子並鎖定';
+    dom.roomStatus.textContent = locked ? '已鎖定棋盤，可按「隨機抽籤並開局」' : '請填滿所有盲填格子再鎖定';
+    dom.roomStatus.hidden = false;
   }
 }
 
@@ -250,20 +282,12 @@ async function refreshLobby(targetRoomId = null) {
   if (!currentUser) return;
   const state = await loadLobbyState(currentUser.id);
   activeMembership = state.activeMembership;
-
-  if (dom.resumeRoomBtn) {
-    dom.resumeRoomBtn.hidden = !activeMembership;
-    if (activeMembership?.rooms) {
-      dom.resumeRoomBtn.textContent = `回到對局：${activeMembership.rooms.title}`;
-    }
-  }
+  syncLobbyButtons();
 
   if (activeMembership && (!targetRoomId || activeMembership.room_id === targetRoomId)) {
     renderRoomHeader(activeMembership);
     await syncSetupBoard(activeMembership.rooms);
-    if (dom.roomView && !dom.roomView.hidden) {
-      syncRoomSections(activeMembership.rooms);
-    }
+    syncRoomSections(activeMembership.rooms);
   }
 
   renderShelf(state.archives);
@@ -310,50 +334,63 @@ function generateRoomCode() {
 
 async function handleCreateRoomSubmit(e) {
   e.preventDefault();
-  currentUser = await ensureAnonymousUser();
-  const profile = getSavedProfile();
-  const title = (dom.roomTitleInput?.value ?? '').trim() || '未命名對局';
-  const gridSize = Number(dom.gridSizeSelect?.value ?? 3) || 3;
-  const targetLines = Number(dom.winTargetSelect?.value ?? 1) || 1;
-  const roomCode = generateRoomCode();
-
-  setLobbyStatus('正在建立房間…');
-  const { data: room, error: roomErr } = await supabase
-    .from('rooms')
-    .insert({
-      room_code: roomCode,
-      title,
-      grid_size: gridSize,
-      target_lines: targetLines,
-    })
-    .select()
-    .single();
-  if (roomErr) throw roomErr;
-
-  const { error: playerErr } = await supabase
-    .from('room_players')
-    .insert({
-      room_id: room.id,
-      user_id: currentUser.id,
-      player_order: 1,
-      nickname: profile.nickname,
-      color: profile.color,
-    });
-  if (playerErr) throw playerErr;
-
-  await refreshLobby(room.id);
-  showView('room');
-  syncRoomSections(room);
-  renderSetupGrid(room.grid_size, [], false);
-
-  try {
-    await gameController?.subscribeRoom?.(room.id);
-  } catch (err) {
-    const msg = `載入盲填失敗：${err?.message || err}`;
-    if (dom.roomStatus) dom.roomStatus.textContent = msg;
-    alert(msg);
+  if (isCreatingRoom) return;
+  if (activeMembership?.room_id) {
+    showView('room');
+    return;
   }
-  setLobbyStatus(`已建立房間（房號：${room.room_code}）`, 'success');
+
+  isCreatingRoom = true;
+  try {
+    currentUser = await ensureAnonymousUser();
+    const profile = getSavedProfile();
+    const title = (dom.roomTitleInput?.value ?? '').trim() || '未命名對局';
+    const gridSize = Number(dom.gridSizeSelect?.value ?? 3) || 3;
+    const targetLines = Number(dom.winTargetSelect?.value ?? 1) || 1;
+    const roomCode = generateRoomCode();
+
+    setLobbyStatus('正在建立房間…');
+    const { data: room, error: roomErr } = await supabase
+      .from('rooms')
+      .insert({
+        room_code: roomCode,
+        title,
+        grid_size: gridSize,
+        target_lines: targetLines,
+      })
+      .select()
+      .single();
+    if (roomErr) throw roomErr;
+
+    const { error: playerErr } = await supabase
+      .from('room_players')
+      .insert({
+        room_id: room.id,
+        user_id: currentUser.id,
+        player_order: 1,
+        nickname: profile.nickname,
+        color: profile.color,
+      });
+    if (playerErr) throw playerErr;
+
+    await refreshLobby(room.id);
+    showView('room');
+    renderSetupGrid(room.grid_size, [], false);
+
+    try {
+      await gameController?.subscribeRoom?.(room.id);
+    } catch (err) {
+      const msg = `載入盲填失敗：${err?.message || err}`;
+      if (dom.roomStatus) {
+        dom.roomStatus.textContent = msg;
+        dom.roomStatus.hidden = false;
+      }
+      alert(msg);
+    }
+    setLobbyStatus(`已建立房間（房號：${room.room_code}）`, 'success');
+  } finally {
+    isCreatingRoom = false;
+  }
 }
 
 async function handleJoinRoomSubmit(e) {
@@ -394,14 +431,16 @@ async function handleJoinRoomSubmit(e) {
 
   await refreshLobby(room.id);
   showView('room');
-  syncRoomSections(room);
   await syncSetupBoard(room);
 
   try {
     await gameController?.subscribeRoom?.(room.id);
   } catch (err) {
     const msg = `載入盲填失敗：${err?.message || err}`;
-    if (dom.roomStatus) dom.roomStatus.textContent = msg;
+    if (dom.roomStatus) {
+      dom.roomStatus.textContent = msg;
+      dom.roomStatus.hidden = false;
+    }
     alert(msg);
   }
   setLobbyStatus(`已加入房間（房號：${room.room_code}）`, 'success');
@@ -409,10 +448,21 @@ async function handleJoinRoomSubmit(e) {
 
 function bindNavigation() {
   dom.openCreateRoomBtn?.addEventListener('click', () => {
+    if (activeMembership?.room_id) {
+      showView('room');
+      return;
+    }
     showView('lobbyModal');
   });
 
-  dom.openJoinRoomBtn?.addEventListener('click', () => {
+  dom.openJoinRoomBtn?.addEventListener('click', async () => {
+    if (activeMembership?.room_id) {
+      renderRoomHeader(activeMembership);
+      await syncSetupBoard(activeMembership.rooms);
+      await gameController?.subscribeRoom?.(activeMembership.room_id);
+      showView('room');
+      return;
+    }
     showView('lobbyModal');
   });
 
@@ -440,6 +490,18 @@ function bindNavigation() {
 
   dom.backFromArchiveBtn?.addEventListener('click', () => showView('lobby'));
   dom.backFromSettingsBtn?.addEventListener('click', () => showView('lobby'));
+
+  dom.setupStartGameBtn?.addEventListener('click', async () => {
+    if (!activeMembership?.room_id) return;
+    dom.setupStartGameBtn.disabled = true;
+    try {
+      await gameController?.handleStartGame?.(activeMembership.room_id);
+      await refreshLobby(activeMembership.room_id);
+      showView('room');
+    } finally {
+      dom.setupStartGameBtn.disabled = false;
+    }
+  });
 
   dom.openSettingsBtn?.addEventListener('click', async () => {
     try {
@@ -480,13 +542,20 @@ async function init() {
     setState: (next) => {
       if (next && 'currentRoomId' in next && !next.currentRoomId) {
         activeMembership = null;
+        syncLobbyButtons();
       }
     },
     onRefreshLobby: async (roomId) => {
       await refreshLobby(roomId);
       if (!roomId) showView('lobby');
     },
-    onShowStatus: (msg, type) => setLobbyStatus(msg, type === 'ok' ? 'success' : type),
+    onShowStatus: (msg, type) => {
+      setLobbyStatus(msg, type === 'ok' ? 'success' : type);
+      if (dom.roomStatus && (dom.setupSection && !dom.setupSection.hidden)) {
+        dom.roomStatus.textContent = msg;
+        dom.roomStatus.hidden = false;
+      }
+    },
     onOpenArchive: openArchive,
     onCollectSetupCells: collectSetupCells,
   });
@@ -498,6 +567,7 @@ async function init() {
     onRoomAbandoned: async () => {
       gameController?.cleanupRealtime?.();
       activeMembership = null;
+      syncLobbyButtons();
       await refreshLobby();
       showView('lobby');
     },
