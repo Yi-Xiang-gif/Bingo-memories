@@ -15,6 +15,7 @@ const dom = {
   openCreateRoomBtn: document.getElementById('createRoomNavBtn') || document.getElementById('openCreateRoomBtn'),
   openJoinRoomBtn: document.getElementById('primaryLobbyBtn') || document.getElementById('openJoinRoomBtn'),
   resumeRoomBtn: document.getElementById('resumeRoomBtn'),
+  backFromSetupBtn: document.getElementById('backFromSetupBtn'),
   backFromRoomBtn: document.getElementById('backFromGameBtn') || document.getElementById('backFromRoomBtn'),
   backFromArchiveBtn: document.getElementById('backFromArchiveBtn'),
   backFromSettingsBtn: document.getElementById('closeSettingsBtn') || document.getElementById('backFromSettingsBtn'),
@@ -79,13 +80,13 @@ let activeMembership = null;
 let gameController = null;
 let settingsController = null;
 
-//function showView(viewName) {
-  //if (dom.lobbyView) dom.lobbyView.hidden = viewName !== 'lobby';
-  //if (dom.lobbyModalView) dom.lobbyModalView.hidden = viewName !== 'lobbyModal';
-  //if (dom.roomView) dom.roomView.hidden = viewName !== 'room';
-  //if (dom.archiveView) dom.archiveView.hidden = viewName !== 'archive';
-  //if (dom.settingsView) dom.settingsView.hidden = viewName !== 'settings';
-//}
+function setElementVisible(el, visible) {
+  if (!el) return;
+  el.hidden = !visible;
+  el.classList.toggle('hidden', !visible);
+  el.style.display = visible ? '' : 'none';
+}
+
 function showView(viewName) {
   const views = {
     lobby: dom.lobbyView,
@@ -96,16 +97,13 @@ function showView(viewName) {
   };
 
   Object.entries(views).forEach(([key, el]) => {
-    if (!el) return;
-    const active = key === viewName;
-    el.hidden = !active;
-    el.classList.toggle('hidden', !active);
-    el.style.display = active ? '' : 'none';
+    setElementVisible(el, key === viewName);
   });
 
-  if (viewName !== 'room' && dom.setupSection) {
-    dom.setupSection.hidden = true;
-    dom.setupSection.style.display = 'none';
+  if (viewName !== 'room') {
+    setElementVisible(dom.setupSection, false);
+  } else if (activeMembership?.rooms) {
+    syncRoomSections(activeMembership.rooms);
   }
 }
 
@@ -123,15 +121,9 @@ function syncRoomSections(room) {
   const isPlaying = status === 'playing' || status === 'active' || status === 'in_progress';
   const isArchived = status === 'finished' || status === 'archived';
 
-  const setSec = (el, visible) => {
-    if (!el) return;
-    el.hidden = !visible;
-    el.style.display = visible ? '' : 'none';
-  };
-
-  setSec(dom.setupSection, isSetup);
-  setSec(dom.playSection, isPlaying);
-  setSec(dom.archiveSection, isArchived);
+  setElementVisible(dom.setupSection, isSetup);
+  setElementVisible(dom.playSection, isPlaying);
+  setElementVisible(dom.archiveSection, isArchived);
 }
 
 function renderRoomHeader(membership) {
@@ -215,7 +207,6 @@ async function syncSetupBoard(room) {
     }
   }
 
-  // 保底先畫出棋盤，避免因查詢空值停留在載入中
   renderSetupGrid(room.grid_size, cells, Boolean(myPlayer?.is_locked));
 
   if (dom.lockBoardBtn) {
@@ -269,8 +260,10 @@ async function refreshLobby(targetRoomId = null) {
 
   if (activeMembership && (!targetRoomId || activeMembership.room_id === targetRoomId)) {
     renderRoomHeader(activeMembership);
-    syncRoomSections(activeMembership.rooms);
     await syncSetupBoard(activeMembership.rooms);
+    if (dom.roomView && !dom.roomView.hidden) {
+      syncRoomSections(activeMembership.rooms);
+    }
   }
 
   renderShelf(state.archives);
@@ -430,10 +423,14 @@ function bindNavigation() {
   dom.resumeRoomBtn?.addEventListener('click', async () => {
     if (!activeMembership?.room_id) return;
     renderRoomHeader(activeMembership);
-    syncRoomSections(activeMembership.rooms);
     await syncSetupBoard(activeMembership.rooms);
     await gameController?.subscribeRoom?.(activeMembership.room_id);
     showView('room');
+  });
+
+  dom.backFromSetupBtn?.addEventListener('click', async () => {
+    await refreshLobby();
+    showView('lobby');
   });
 
   dom.backFromRoomBtn?.addEventListener('click', async () => {
@@ -474,6 +471,7 @@ function bindNavigation() {
 
 async function init() {
   bindNavigation();
+  showView('lobby');
 
   gameController = createGameController?.({
     dom,
@@ -519,8 +517,10 @@ async function init() {
       await gameController?.subscribeRoom?.(activeMembership.room_id);
     }
     setLobbyStatus('');
+    showView('lobby');
   } catch (err) {
     setLobbyStatus(`初始化失敗：${err?.message || err}`, 'error');
+    showView('lobby');
   }
 }
 
