@@ -144,6 +144,15 @@ function syncLobbyButtons() {
   }
 }
 
+function renderRoomHeader(membership) {
+  const room = membership?.rooms;
+  if (!room) return;
+  if (dom.roomTitle) dom.roomTitle.textContent = room.title || '未命名對局';
+  if (dom.roomMeta) {
+    dom.roomMeta.textContent = `房號：${room.room_code}｜棋盤：${room.grid_size}x${room.grid_size}｜目標連線：${room.target_lines}｜狀態：${room.status}`;
+  }
+}
+
 async function renderGameBoard(room) {
   if (!room?.id || !dom.boardGrid) return;
 
@@ -339,6 +348,7 @@ async function refreshLobby(targetRoomId = null) {
     renderRoomHeader(activeMembership);
     await syncSetupBoard(activeMembership.rooms);
     syncRoomSections(activeMembership.rooms);
+    await renderGameBoard(activeMembership.rooms);
   }
 
   renderShelf(state.archives);
@@ -510,6 +520,7 @@ function bindNavigation() {
     if (activeMembership?.room_id) {
       renderRoomHeader(activeMembership);
       await syncSetupBoard(activeMembership.rooms);
+      await renderGameBoard(activeMembership.rooms);
       await gameController?.subscribeRoom?.(activeMembership.room_id);
       showView('room');
       return;
@@ -525,6 +536,7 @@ function bindNavigation() {
     if (!activeMembership?.room_id) return;
     renderRoomHeader(activeMembership);
     await syncSetupBoard(activeMembership.rooms);
+    await renderGameBoard(activeMembership.rooms);
     await gameController?.subscribeRoom?.(activeMembership.room_id);
     showView('room');
   });
