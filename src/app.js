@@ -144,13 +144,64 @@ function syncLobbyButtons() {
   }
 }
 
-function renderRoomHeader(membership) {
-  const room = membership?.rooms;
-  if (!room) return;
-  if (dom.roomTitle) dom.roomTitle.textContent = room.title || '未命名對局';
-  if (dom.roomMeta) {
-    dom.roomMeta.textContent = `房號：${room.room_code}｜棋盤：${room.grid_size}x${room.grid_size}｜目標連線：${room.target_lines}｜狀態：${room.status}`;
+async function renderGameBoard(room) {
+  if (!room?.id || !dom.boardGrid) return;
+
+  if (dom.turnBanner) {
+    dom.turnBanner.textContent =
+      room.status === 'playing'
+        ? `對局進行中｜目前回合：${room.current_turn_user_id || '等待中'}`
+        : `房間狀態：${room.status || '未知'}`;
   }
+
+  let cells = [];
+  if (currentUser?.id) {
+    const { data: player } = await supabase
+      .from('room_players')
+      .select('id')
+      .eq('room_id', room.id)
+      .eq('user_id', currentUser.id)
+      .maybeSingle();
+
+    if (player?.id) {
+      const { data: rows } = await supabase
+        .from('board_cells')
+        .select('row_idx, col_idx, raw_text, is_completed')
+        .eq('room_id', room.id)
+        .eq('player_id', player.id)
+        .order('row_idx', { ascending: true })
+        .order('col_idx', { ascending: true });
+      cells = rows || [];
+    }
+  }
+
+  const size = Math.max(2, Math.min(6, Number(room.grid_size) || 3));
+  dom.boardGrid.style.setProperty('--grid-size', String(size));
+  dom.boardGrid.innerHTML = '';
+
+  const cellMap = new Map(cells.map((c) => [`${c.row_idx}:${c.col_idx}`, c]));
+  for (let r = 0; r < size; r += 1) {
+    for (let c = 0; c < size; c += 1) {
+      const cell = cellMap.get(`${r}:${c}`);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `bingo-cell${cell?.is_completed ? ' is-done' : ''}`;
+      btn.textContent = cell?.raw_text || `格 ${r + 1}-${c + 1}`;
+      btn.addEventListener('click', () => {
+        const index = r * size + c;
+        gameController?.handlePlayCell?.(room.id, index, {
+          caption: dom.captionInput?.value?.trim() || null,
+        });
+      });
+      dom.boardGrid.appendChild(btn);
+    }
+  }
+
+  const isPlaying = room.status === 'playing' || room.status === 'active' || room.status === 'in_progress';
+  const isFinished = room.status === 'finished' || room.status === 'archived';
+  if (dom.startGameBtn) dom.startGameBtn.hidden = isPlaying || isFinished;
+  if (dom.endTurnBtn) dom.endTurnBtn.hidden = !isPlaying;
+  if (dom.archiveSection) setElementVisible(dom.archiveSection, isFinished);
 }
 
 function renderSetupGrid(gridSize = 3, cells = [], isLocked = false) {
