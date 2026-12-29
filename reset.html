@@ -1,0 +1,29 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Reset PWA Cache</title>
+<pre id="log">正在清除暫存…</pre>
+<script type="module">
+  const log = document.getElementById('log');
+  const lines = [];
+  try {
+    localStorage.clear();
+    lines.push('localStorage cleared');
+    sessionStorage.clear();
+    lines.push('sessionStorage cleared');
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((k) => caches.delete(k)));
+      lines.push(`caches deleted: ${keys.length}`);
+    }
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((r) => r.unregister()));
+      lines.push(`serviceWorkers unregistered: ${regs.length}`);
+    }
+    lines.push('完成！正在返回首頁…');
+    log.textContent = lines.join('\n');
+    setTimeout(() => { location.replace('./'); }, 800);
+  } catch (err) {
+    log.textContent = `清除失敗：${err?.message || err}`;
+  }
+</script>
