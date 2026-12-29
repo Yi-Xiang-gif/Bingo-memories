@@ -119,7 +119,7 @@ export function createSettingsController({ dom, getUser, getActiveRoom, onRoomAb
     }
   });
 
-  dom.abandonRoomBtn?.addEventListener('click', async () => {
+    dom.abandonRoomBtn?.addEventListener('click', async () => {
     const activeRoom = getActiveRoom();
     const user = getUser();
     if (!activeRoom || !user) return;
@@ -136,7 +136,11 @@ export function createSettingsController({ dom, getUser, getActiveRoom, onRoomAb
         .eq('user_id', user.id);
       if (error) throw error;
       setStatus(dom.dangerStatus, '已退出目前對局', 'success');
-      await onRoomAbandoned?.();
+      try {
+        await onRoomAbandoned?.();
+      } catch (cbErr) {
+        console.warn('onRoomAbandoned callback failed:', cbErr);
+      }
       await refreshSettingsUI();
     } catch (err) {
       setStatus(dom.dangerStatus, `退出失敗：${err.message}`, 'error');
